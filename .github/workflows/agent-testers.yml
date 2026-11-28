@@ -445,6 +445,24 @@ jobs:
           done
           xcrun simctl shutdown "$UDID" && xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID" -b >/dev/null
 
+      - uses: actions/checkout@v4
+        if: inputs.source_repo == 'tegeltom/flat-out-order-system'
+        with:
+          repository: ${{ inputs.source_repo }}
+          ref: ${{ inputs.ref }}
+          token: ${{ secrets.SOURCE_REPO_TOKEN }}
+          path: fo-src
+          persist-credentials: false
+      - name: Flat Out test server (local, made-up data)
+        if: inputs.source_repo == 'tegeltom/flat-out-order-system'
+        run: |
+          # out of the workspace, so the agent tests the app, not the code
+          mv fo-src "$RUNNER_TEMP/fo-src"
+          export MDO_BACKUP_MIRROR="$RUNNER_TEMP/fo-mirror"
+          nohup python3 "$RUNNER_TEMP/fo-src/app.py" --port 8099 --host 127.0.0.1 \
+            --data-dir "$RUNNER_TEMP/fo-data" > "$RUNNER_TEMP/fo-server.log" 2>&1 &
+          python3 "$RUNNER_TEMP/fo-src/tests/tester_seed.py" http://127.0.0.1:8099
+
       - name: Bug report to reproduce
         if: inputs.bug_report != ''
         env:
